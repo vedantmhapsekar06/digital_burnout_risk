@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital Burnout Risk Dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
+    --line: #e7e7e7; --accent: #257de0; --accent-ink: #ffffff;
+    --low: #0aac23; --moderate: #fbb315; --high: #dc3c3d;
+    --track: #efefef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+      --line: #303030; --accent: #338ced; --track: #2a2a2a;
+    }
+    .chart img { filter: invert(0.9) hue-rotate(180deg); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--page); color: var(--ink); }
+  header { padding: 28px 32px 8px; max-width: 1240px; margin: 0 auto; }
+  header h1 { margin: 0 0 4px; font-size: 26px; }
+  header p { margin: 0; color: var(--ink2); max-width: 820px; }
+  main { max-width: 1240px; margin: 0 auto; padding: 16px 32px 48px; display: grid; gap: 20px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; }
+  .card h2 { margin: 0 0 4px; font-size: 17px; }
+  .card .sub { margin: 0 0 16px; color: var(--ink2); font-size: 13.5px; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 20px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+  @media (max-width: 960px) { .grid2, .grid4 { grid-template-columns: 1fr; } }
+
+  /* form */
+  form .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin-bottom: 14px; }
+  label.f { display: block; font-size: 13px; color: var(--ink2); margin-bottom: 4px; }
+  input[type=number], select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+         background: var(--surface); color: var(--ink); font: inherit; }
+  fieldset { border: 0; padding: 0; margin: 0 0 14px; }
+  legend { font-size: 13px; color: var(--ink2); margin-bottom: 6px; padding: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips label { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; font-size: 13.5px; user-select: none; }
+  .chips input { position: absolute; opacity: 0; pointer-events: none; }
+  .chips input:checked + span { color: var(--accent); font-weight: 600; }
+  .chips label:has(input:checked) { border-color: var(--accent); }
+  .chips label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .likert { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 14px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .likert span.q { font-size: 14px; }
+  .scale { display: flex; gap: 4px; }
+  .scale label { width: 34px; height: 32px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-size: 13.5px; }
+  .scale input { position: absolute; opacity: 0; pointer-events: none; }
+  .scale label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .scale label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hint { font-size: 12px; color: var(--ink2); margin: 2px 0 8px; }
+  button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .errors { color: var(--high); font-size: 13.5px; margin: 8px 0 0; }
+
+  /* result */
+  .hero { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .hero .num { font-size: 64px; font-weight: 700; line-height: 1; letter-spacing: -1px; }
+  .hero .of { color: var(--ink2); font-size: 18px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 12px; font-weight: 600; font-size: 14px; border: 1px solid var(--line); }
+  .badge i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .meter { position: relative; margin: 26px 0 18px; height: 14px; display: flex; gap: 2px; }
+  .meter > div:not(.range):not(.marker) { height: 100%; }
+  .meter > div:first-child { border-radius: 4px 0 0 4px; } .meter > div:nth-child(3) { border-radius: 0 4px 4px 0; }
+  .marker { position: absolute; top: -8px; width: 4px; height: 30px; background: var(--ink); border-radius: 2px; transform: translateX(-2px); transition: left .4s ease; box-shadow: 0 0 0 2px var(--surface); }
+  .range { position: absolute; top: 19px; height: 3px; background: var(--ink2); border-radius: 2px; transition: all .4s ease; }
+  .ticks { display: flex; justify-content: space-between; color: var(--ink2); font-size: 12px; position: relative; height: 18px; }
+  .ticks span { position: absolute; transform: translateX(-50%); }
+  .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+  .fact { background: var(--page); border-radius: 8px; padding: 10px 12px; }
+  .fact b { display: block; font-size: 20px; }
+  .fact span { color: var(--ink2); font-size: 12.5px; }
+  .drivers h3 { font-size: 14px; margin: 6px 0 8px; }
+  .driver { display: grid; grid-template-columns: minmax(0, 1fr) 140px 56px; gap: 10px; align-items: center; padding: 5px 0; font-size: 13.5px; }
+  .driver .bar { position: relative; height: 10px; background: var(--track); border-radius: 4px; }
+  .driver .bar i { position: absolute; top: 0; height: 100%; border-radius: 4px; }
+  .driver .bar::after { content: ""; position: absolute; left: 50%; top: -3px; width: 1px; height: 16px; background: var(--ink2); }
+  .driver .val { text-align: right; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--ink2); padding: 40px 0; text-align: center; }
+
+  /* KPIs */
+  .kpi .label { color: var(--ink2); font-size: 13px; }
+  .kpi .value { font-size: 30px; font-weight: 700; margin: 2px 0; }
+  .kpi .note { font-size: 12.5px; color: var(--ink2); }
+
+  /* charts */
+  .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  @media (max-width: 960px) { .charts { grid-template-columns: 1fr; } }
+  .chart img { width: 100%; height: auto; display: block; border-radius: 6px; }
+  .chart p { color: var(--ink2); font-size: 13px; margin: 10px 0 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--ink2); font-weight: 500; }
+  .tablewrap { max-height: 320px; overflow: auto; margin-top: 12px; }
+  footer { max-width: 1240px; margin: 0 auto; padding: 0 32px 40px; color: var(--ink2); font-size: 12.5px; }
+  details summary { cursor: pointer; color: var(--accent); font-size: 13.5px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Digital Burnout Risk Dashboard</h1>
+  <p>Estimates a 0–100 burnout risk score from social media habits. The model was trained on
+     {{ card.dataset.respondents }} real survey responses and tested on {{ card.dataset.test }} people it never saw during training.</p>
+</header>
+
+<main>
+  <div class="grid2">
+    <!-- ======================= INPUT ======================= -->
+    <section class="card" aria-labelledby="in-h">
+      <h2 id="in-h">Your social media habits</h2>
+      <p class="sub">Answer honestly. Nothing is stored.</p>
+      <form id="form">
+        <div class="row">
+          <div><label class="f" for="age">Age</label><input id="age" name="age" type="number" min="10" max="100" value="22" required></div>
+          <div><label class="f" for="daily_time">Average daily social media time</label>
+            <select id="daily_time" name="daily_time">
+              {% for t in daily_times %}<option {% if t == 'Between 2 and 3 hours' %}selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select></div>
+          <div><label class="f" for="gender">Gender</label>
+            <select id="gender" name="gender">{% for g in genders %}<option>{{ g }}</option>{% endfor %}</select></div>
+          <div><label class="f" for="occupation">Occupation</label>
+            <select id="occupation" name="occupation">{% for o in occupations %}<option {% if o == 'University Student' %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></div>
+          <div><label class="f" for="relationship">Relationship status</label>
+            <select id="relationship" name="relationship">{% for r in relationships %}<option>{{ r }}</option>{% endfor %}</select></div>
+        </div>
+        <fieldset>
+          <legend>Platforms you use regularly</legend>
+          <div class="chips">
+            {% for p in platforms %}
+            <label><input type="checkbox" name="platforms" value="{{ p }}" {% if p in ['Instagram','YouTube','Facebook'] %}checked{% endif %}><span>{{ p }}</span></label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <p class="hint">1 = never / very low &nbsp;·&nbsp; 5 = very often / very high</p>
+        {% for q in likert %}
+        <div class="likert" role="radiogroup" aria-label="{{ q.label }}">
+          <span class="q">{{ q.label }}</span>
+          <div class="scale">
+            {% for v in range(1, 6) %}
+            <label><input type="radio" name="{{ q.name }}" value="{{ v }}" {% if v == 3 %}checked{% endif %}>{{ v }}</label>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+        <div style="margin-top:16px"><button type="submit">Calculate burnout risk</button></div>
+        <div class="errors" id="errors" role="alert"></div>
+      </form>
+    </section>
+
+    <!-- ======================= RESULT ======================= -->
+    <section class="card" aria-labelledby="out-h" aria-live="polite">
+      <h2 id="out-h">Burnout risk score</h2>
+      <p class="sub">Predicted level of burnout symptoms: worry, poor concentration, low mood, loss of interest and sleep problems.</p>
+      <div id="result-empty" class="empty">Fill in the form and press <b>Calculate</b>.</div>
+      <div id="result" hidden>
+        <div class="hero">
+          <span class="num" id="score">–</span><span class="of">/ 100</span>
+          <span class="badge" id="band"><i></i><span></span></span>
+        </div>
+        <div class="meter" aria-hidden="true">
+          {% set c1, c2 = card.decision_cutoffs %}
+          <div style="width:{{ c1 }}%; background: var(--low)"></div>
+          <div style="width:{{ c2 - c1 }}%; background: var(--moderate)"></div>
+          <div style="width:{{ 100 - c2 }}%; background: var(--high)"></div>
+          <div class="range" id="range-bar"></div>
+          <div class="marker" id="marker"></div>
+        </div>
+        <div class="ticks"><span style="left:0;transform:none">0</span><span style="left:{{ c1/2 }}%">Low</span><span style="left:{{ c1 }}%">{{ c1|int }}</span><span style="left:{{ (c1+c2)/2 }}%">Moderate</span><span style="left:{{ c2 }}%">{{ c2|int }}</span><span style="left:{{ (c2+100)/2 }}%">High</span><span style="right:0;transform:none">100</span></div>
+        <p class="hint" style="margin-top:6px">Band limits for predictions are {{ c1|int }} and {{ c2|int }}, not 40 and 70: the model pulls scores toward the middle, so these limits were tuned on training data to catch more high-risk people.</p>
+        <div class="facts">
+          <div class="fact"><b id="range">–</b><span>Likely range, grey line under the bar (8 in 10 predictions fall within it)</span></div>
+          <div class="fact"><b id="pct">–</b><span>Higher than this share of survey respondents</span></div>
+        </div>
+        <div class="drivers">
+          <h3>What is moving your score</h3>
+          <p class="hint">Compared with a typical respondent: <b>+</b> means this habit adds points to your score, <b>−</b> means it lowers it.</p>
+          <div id="drivers"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ======================= MODEL QUALITY ======================= -->
+  <section aria-labelledby="perf-h">
+    <h2 id="perf-h" style="font-size:17px;margin:8px 0 12px">How reliable is this score? Measured on {{ card.dataset.test }} unseen people</h2>
+    <div class="grid4">
+      <div class="card kpi"><div class="label">Average error</div>
+        <div class="value">±{{ '%.1f' % card.test.mae }} pts</div>
+        <div class="note">vs ±{{ '%.1f' % card.baseline_test.mae }} for a baseline that always guesses the average ({{ '%.0f' % (100*(1 - card.test.mae/card.baseline_test.mae)) }}% better)</div></div>
+      <div class="card kpi"><div class="label">Variance explained (R²)</div>
+        <div class="value">{{ '%.2f' % card.test.r2 }}</div>
+        <div class="note">Rank correlation with actual scores: {{ '%.2f' % card.test.spearman }}</div></div>
+      <div class="card kpi"><div class="label">Correct risk band</div>
+        <div class="value">{{ '%.0f' % (100*card.test.band_accuracy) }}%</div>
+        <div class="note">High-risk people caught: {{ card.test.confusion[2][2] }} of {{ card.test.confusion[2]|sum }} · {{ '%.0f' % (100*card.test.band_within_one) }}% within one band · baseline {{ '%.0f' % (100*card.baseline_test.band_accuracy) }}%</div></div>
+      <div class="card kpi"><div class="label">Overfitting check</div>
+        <div class="value">{{ '%.1f' % card.train.mae }} → {{ '%.1f' % card.test.mae }}</div>
+        <div class="note">Training vs unseen-data error. A small gap means the model generalises. Model: {{ card.chosen_model }}</div></div>
+    </div>
+  </section>
+
+  <!-- ======================= BATCH ======================= -->
+  <section class="card" aria-labelledby="batch-h">
+    <h2 id="batch-h">Score new survey responses (CSV)</h2>
+    <p class="sub">Upload responses in the survey's format, e.g. <code>data/holdout_unseen.csv</code> (the {{ card.dataset.test }} held-out people).
+      If the file includes the symptom questions, the dashboard also checks the predictions against the real answers.</p>
+    <form id="csvform"><input type="file" id="csvfile" accept=".csv" required> <button class="secondary" type="submit">Score file</button></form>
+    <div class="errors" id="csv-errors" role="alert"></div>
+    <div id="csv-result"></div>
+  </section>
+
+  <!-- ======================= CHARTS ======================= -->
+  <section aria-labelledby="ch-h">
+    <h2 id="ch-h" style="font-size:17px;margin:8px 0 12px">Data and model evidence</h2>
+    <div class="charts">
+      <figure class="card chart" style="margin:0"><img src="{{ url_for('static', filename='plots/score_by_daily_time.png') }}" alt="Mean burnout score rises from about 29 for under 1 hour of daily social media to about 67 for over 5 hours.">
+        <p>Raw survey data, before any modelling: heavier daily use goes with more burnout symptoms.</p></figure>
+      <figure class="card chart" style="margin:0"><img src="{{ url_for('static', filename='plots/feature_importance.png') }}" alt="Permutation importance: comparing yourself to others, distraction and restlessness matter most.">
+        <p>How much the error grows on unseen data when each input is scrambled. How you use social media matters more than how long.</p></figure>
+      <figure class="card chart" style="margin:0"><img src="{{ url_for('static', filename='plots/predicted_vs_actual.png') }}" alt="Scatter of predicted versus actual scores for held-out respondents.">
+        <p>Each dot is a held-out respondent. Points near the diagonal are accurate predictions.</p></figure>
+      <figure class="card chart" style="margin:0"><img src="{{ url_for('static', filename='plots/learning_curve.png') }}" alt="Learning curve: training and validation error converge near 14 to 15 points, well below the baseline of 21.">
+        <p>Training and validation error stay close together, so the model is not memorising its training data.</p></figure>
+      <figure class="card chart" style="margin:0"><img src="{{ url_for('static', filename='plots/model_comparison.png') }}" alt="Cross-validated error: baseline 20.2, ridge 14.9, gradient boosting 15.4, random forest 15.5.">
+        <p>Four models compared with repeated cross-validation on training data only. The simplest model performed best.</p></figure>
+      <figure class="card chart" style="margin:0"><img src="{{ url_for('static', filename='plots/score_distribution.png') }}" alt="Histogram of burnout scores coloured by risk band.">
+        <p>The target: average of five symptom questions, rescaled to 0–100 (Cronbach's α = {{ card.target.cronbach_alpha }}).</p></figure>
+    </div>
+  </section>
+</main>
+
+<footer>
+  This is a screening estimate based on self-reported survey data, not a medical diagnosis. If you often feel low, anxious or exhausted, talk to someone you trust or a health professional.
+</footer>
+
+<script>
+const BAND_COLOR = { Low: "var(--low)", Moderate: "var(--moderate)", High: "var(--high)" };
+const $ = (id) => document.getElementById(id);
+
+function payload() {
+  const f = new FormData($("form"));
+  const d = { platforms: f.getAll("platforms") };
+  for (const [k, v] of f.entries()) if (k !== "platforms") d[k] = v;
+  d.age = Number(d.age);
+  return d;
+}
+
+function fmtValue(feat, v) {
+  if (feat === "daily_sm_hours") return v < 1 ? "<1 h" : v > 5 ? ">5 h" : `${v - 0.5}–${v + 0.5} h`;
+  return `${v}/5`;
+}
+
+function render(r) {
+  $("result-empty").hidden = true; $("result").hidden = false;
+  $("score").textContent = Math.round(r.score);
+  const b = $("band"); b.querySelector("i").style.background = BAND_COLOR[r.band];
+  b.querySelector("span").textContent = `${r.band} risk`;
+  $("marker").style.left = `${r.score}%`;
+  $("range-bar").style.left = `${r.range[0]}%`; $("range-bar").style.width = `${r.range[1] - r.range[0]}%`;
+  $("range").textContent = `${Math.round(r.range[0])}–${Math.round(r.range[1])}`;
+  $("pct").textContent = `${r.percentile}%`;
+  const max = Math.max(5, ...r.drivers.map(d => Math.abs(d.effect)));
+  $("drivers").innerHTML = r.drivers.map(d => {
+    const w = Math.abs(d.effect) / max * 50, up = d.effect > 0;
+    const style = up ? `left:50%;width:${w}%;background:var(--high)` : `right:50%;width:${w}%;background:var(--accent)`;
+    const sign = d.effect > 0 ? "+" : d.effect < 0 ? "−" : "";
+    return `<div class="driver" title="Your answer: ${fmtValue(d.feature, d.value)} · typical: ${fmtValue(d.feature, d.typical)}">
+      <span>${d.label} <span style="color:var(--ink2)">(${fmtValue(d.feature, d.value)})</span></span>
+      <span class="bar"><i style="${style}"></i></span>
+      <span class="val">${sign}${Math.abs(d.effect).toFixed(1)}</span></div>`;
+  }).join("");
+}
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault(); $("errors").textContent = "";
+  const res = await fetch("/api/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload()) });
+  const r = await res.json();
+  if (!res.ok) { $("errors").innerHTML = r.errors.join("<br>"); return; }
+  render(r);
+});
+
+$("csvform").addEventListener("submit", async (e) => {
+  e.preventDefault(); $("csv-errors").textContent = ""; $("csv-result").innerHTML = "Scoring…";
+  const fd = new FormData(); fd.append("file", $("csvfile").files[0]);
+  const res = await fetch("/api/predict_csv", { method: "POST", body: fd });
+  const r = await res.json();
+  if (!res.ok) { $("csv-result").innerHTML = ""; $("csv-errors").innerHTML = r.errors.join("<br>"); return; }
+  const counts = ["Low", "Moderate", "High"].map(b => `<span class="badge"><i style="background:${BAND_COLOR[b]}"></i>${b}: ${r.band_counts[b] || 0}</span>`).join(" ");
+  let html = `<p style="margin:12px 0 8px">Scored <b>${r.n}</b> respondents &nbsp; ${counts}</p>`;
+  if (r.evaluation) {
+    const e2 = r.evaluation;
+    html += `<p class="sub" style="margin:0">Checked against their real answers: average error <b>±${e2.mae.toFixed(1)}</b> points (baseline ±${e2.baseline_mae.toFixed(1)}), correct band <b>${Math.round(e2.band_accuracy * 100)}%</b>.</p>`;
+  }
+  const hasActual = r.rows.length && r.rows[0].actual_score !== undefined;
+  html += `<div class="tablewrap"><table><thead><tr><th>#</th><th>Predicted score</th><th>Predicted band</th>${hasActual ? "<th>Actual score</th><th>Actual band</th>" : ""}</tr></thead><tbody>` +
+    r.rows.map((row, i) => `<tr><td>${i + 1}</td><td>${row.predicted_score}</td><td>${row.predicted_band}</td>${hasActual ? `<td>${row.actual_score ?? "–"}</td><td>${row.actual_band ?? "–"}</td>` : ""}</tr>`).join("") +
+    `</tbody></table></div>`;
+  $("csv-result").innerHTML = html;
+});
+</script>
+</body>
+</html>

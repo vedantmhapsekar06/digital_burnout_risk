@@ -1,0 +1,9 @@
+# The saved model in models/ was trained with scikit-learn 1.10.0.
+# With a different scikit-learn version, run `python train.py` once to rebuild it (about a minute).
+scikit-learn==1.10.0
+pandas>=2.0
+numpy>=1.26
+scipy>=1.11
+matplotlib>=3.8
+flask>=3.0
+joblib>=1.3
